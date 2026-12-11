@@ -212,13 +212,23 @@ resource "aws_route53_record" "apex_txt" {
 # View them in the Cloudflare dashboard: Email > DMARC Management. The rua address comes from
 # `cf email-auth dmarc-reports get -z operationcode.org` (rua_prefix). Cloudflare publishes the
 # cross-domain report authorization record, so no _report._dmarc record is needed here.
-# Next steps: enable Google DKIM, then move to p=quarantine, then p=reject
+# Next steps: confirm DKIM passes in the reports, then move to p=quarantine, then p=reject
 resource "aws_route53_record" "apex_dmarc" {
   zone_id = aws_route53_zone.operationcode.zone_id
   name    = "_dmarc.operationcode.org"
   type    = "TXT"
   ttl     = 3600
   records = ["v=DMARC1; p=none; rua=mailto:bdc9f1f573b64389b43f1a33b721a77d@dmarc-reports.cloudflare.net"]
+}
+
+# Google Workspace DKIM (2048-bit, selector "google"), from Admin console > Gmail > Authenticate email (2026-12).
+# The key is longer than 255 characters, so it is split into two TXT strings with \"\".
+resource "aws_route53_record" "google_dkim" {
+  zone_id = aws_route53_zone.operationcode.zone_id
+  name    = "google._domainkey.operationcode.org"
+  type    = "TXT"
+  ttl     = 3600
+  records = ["v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyyI6dYJnIZiUl/4SqgOnuShXE+x34mMF3e7yCsl17jkblGoHpIBAHJtSg+gSScE2k3Ed+sJUOQiFxB+mlLu6SuRlUWu8dTWV+fWlz3iyeOOU0f+gD/J7DukGnM/ZeNGbCWdZh88VgsGWYTOrWnlj/z/21iaa5loy8J0tyF9Mv1kzJoGa70lkGBS1cZR4xw3Gw\"\"v/XFjq+1F9PupQQDsalLJgFGOV/MDNyCZ2SLvaIcqDeOUctRPuoTpLJbvB4XtGkus/XmzJDZCHuYlGP2TxyHcItqluC1cov81j3DhuoKktJ/uwuxuVZqXjdNyx9yjt71pCwJeqh+18OLjgI/SlRxwIDAQAB"]
 }
 
 # ======================================================================
