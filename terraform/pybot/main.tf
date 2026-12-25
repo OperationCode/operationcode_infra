@@ -54,7 +54,7 @@ resource "aws_ecs_task_definition" "pybot" {
       }
 
       healthCheck = {
-        command     = ["CMD-SHELL", "wget -q -O /dev/null http://localhost:5000/health"]
+        command     = ["CMD-SHELL", "curl -f -s -o /dev/null http://localhost:5000/health"]
         interval    = 30
         timeout     = 5
         retries     = 3
