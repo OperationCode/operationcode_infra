@@ -1,5 +1,5 @@
 # GitHub Actions roles that push images to ECR, one per repo.
-# Each role trusts only that repo's two GitHub environment subjects (immutable OIDC subject format).
+# Each role trusts only that repo's `ecr-main` GitHub environment subject (immutable OIDC subject format).
 # The old shared role GitHubActions-ECR-Push is not managed here; it is deleted once by CLI.
 
 # The OIDC provider exists in AWS and is not managed by Terraform.
@@ -43,10 +43,7 @@ resource "aws_iam_role" "github_ecr_push" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = [
-            "repo:${each.value.github_ref}:environment:ecr-main",
-            "repo:${each.value.github_ref}:environment:ecr-approval",
-          ]
+          "token.actions.githubusercontent.com:sub" = "repo:${each.value.github_ref}:environment:ecr-main"
         }
       }
     }]
