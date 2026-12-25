@@ -131,8 +131,8 @@ resource "aws_ecs_service" "python_backend" {
   }
 
   deployment_circuit_breaker {
-    enable   = false
-    rollback = false
+    enable   = true
+    rollback = true
   }
 
   deployment_controller {

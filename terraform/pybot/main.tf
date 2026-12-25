@@ -87,8 +87,8 @@ resource "aws_ecs_service" "pybot" {
   }
 
   deployment_circuit_breaker {
-    enable   = false
-    rollback = false
+    enable   = true
+    rollback = true
   }
 
   deployment_controller {

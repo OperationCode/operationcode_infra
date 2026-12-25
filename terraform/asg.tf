@@ -52,26 +52,6 @@ module "autoscaling" {
         weighted_capacity = "1"
       }
     ]
-
-    #amd64 options
-    # override = [
-    #   {
-    #     instance_type     = "t3.small"
-    #     weighted_capacity = "2"
-    #   },
-    #   {
-    #     instance_type     = "t3a.small"
-    #     weighted_capacity = "2"
-    #   },
-    #   {
-    #     instance_type     = "t3.micro"
-    #     weighted_capacity = "1"
-    #   },
-    #   {
-    #     instance_type     = "t3a.micro"
-    #     weighted_capacity = "1"
-    #   }
-    # ]
   }
 
   # A new AMI bumps the launch template version; roll instances onto it automatically
