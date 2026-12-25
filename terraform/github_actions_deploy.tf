@@ -69,17 +69,6 @@ resource "aws_iam_role_policy" "github_deploy" {
         Resource = "${local.ecs_arn_prefix}:service/${local.name}/${each.value.service}"
       },
       {
-        Effect   = "Allow"
-        Action   = "ecs:DescribeTasks"
-        Resource = "${local.ecs_arn_prefix}:task/${local.name}/*"
-      },
-      {
-        Effect    = "Allow"
-        Action    = "ecs:ListTasks"
-        Resource  = "*" # cannot be limited to a service or cluster ARN
-        Condition = { ArnEquals = { "ecs:cluster" = "${local.ecs_arn_prefix}:cluster/${local.name}" } }
-      },
-      {
         # put a tag on an image that is already in the repository
         Effect   = "Allow"
         Action   = ["ecr:BatchGetImage", "ecr:PutImage"]
