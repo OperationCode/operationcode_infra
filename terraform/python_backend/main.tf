@@ -121,8 +121,11 @@ resource "aws_ecs_service" "python_backend" {
 
   enable_execute_command = true
 
-  deployment_maximum_percent         = 100
-  deployment_minimum_healthy_percent = 0
+  deployment_maximum_percent         = 200
+  deployment_minimum_healthy_percent = 100
+
+  # A new task can fail two load balancer checks before it listens; do not let ECS stop it.
+  health_check_grace_period_seconds = 60
 
   capacity_provider_strategy {
     base              = 20
@@ -157,7 +160,7 @@ resource "aws_lb_target_group" "python_backend" {
 
   health_check {
     path                = "/healthz"
-    interval            = 30
+    interval            = 10
     timeout             = 5
     healthy_threshold   = 2
     unhealthy_threshold = 2
