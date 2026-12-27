@@ -76,15 +76,22 @@ def init_sentry():
         print(f"Error initializing Sentry: {str(e)}")
 
 
-def find_airtable_record_by_email(email):
+def escape_formula_value(value):
+    """Escape a value for a single-quoted string in an Airtable formula."""
+    # Order matters: backslashes first, or the quote escapes are doubled
+    return value.replace("\\", "\\\\").replace("'", "\\'")
+
+
+def find_live_airtable_records_by_email(email):
     """
-    Query Airtable to find record with matching Email field.
+    Query Airtable for all live rows with a matching Email field.
+    A member has one row per subscription; canceled rows are history.
 
     Args:
         email: Email address to search for
 
     Returns:
-        dict with 'id' and 'fields', or None if not found
+        list of dicts with 'id' and 'fields' (empty if none found)
     """
     credentials = get_airtable_credentials()
     base_id = credentials['airtable_base_id']
@@ -92,7 +99,10 @@ def find_airtable_record_by_email(email):
     api_key = credentials['airtable_api_key']
 
     # URL encode the filter formula
-    filter_formula = f"{{Email}}='{email}'"
+    filter_formula = (
+        f"AND({{Email}}='{escape_formula_value(email)}', "
+        "OR({Status}='active', {Status}='past_due', {Status}='bouncing'))"
+    )
     encoded_formula = urllib.parse.quote(filter_formula)
     url = f"https://api.airtable.com/v0/{base_id}/{urllib.parse.quote(table_name)}?filterByFormula={encoded_formula}"
 
@@ -105,12 +115,8 @@ def find_airtable_record_by_email(email):
             data = json.loads(response.read().decode('utf-8'))
             records = data.get('records', [])
 
-            if records:
-                print(f"Found Airtable record for {email}: {records[0]['id']}")
-                return records[0]
-            else:
-                print(f"No Airtable record found for {email}")
-                return None
+            print(f"Found {len(records)} live Airtable record(s) for {email}")
+            return records
 
     except urllib.error.HTTPError as e:
         error_body = e.read().decode('utf-8')
@@ -191,33 +197,33 @@ def handle_bounce(message):
     for recipient in bounce['bouncedRecipients']:
         email_address = recipient['emailAddress']
 
-        # Find Airtable record
-        record = find_airtable_record_by_email(email_address)
+        records = find_live_airtable_records_by_email(email_address)
 
-        if not record:
-            print(f"No Airtable record found for {email_address}")
+        if not records:
+            print(f"No live Airtable record found for {email_address}")
             continue
 
-        # Get current bounce_count (default to 0 if field doesn't exist)
-        current_fields = record.get('fields', {})
-        current_count = current_fields.get('bounce_count', 0)
+        for record in records:
+            # Get current bounce_count (default to 0 if field doesn't exist)
+            current_fields = record.get('fields', {})
+            current_count = current_fields.get('bounce_count', 0)
 
-        # Prepare updates
-        updates = {
-            'bounce_count': current_count + 1,
-            'last_bounce_date': bounce_timestamp[:10],  # YYYY-MM-DD
-            'last_bounce_type': bounce_type
-        }
+            # Prepare updates
+            updates = {
+                'bounce_count': current_count + 1,
+                'last_bounce_date': bounce_timestamp[:10],  # YYYY-MM-DD
+                'last_bounce_type': bounce_type
+            }
 
-        # Permanent bounces disable the alias immediately
-        if bounce_type == "Permanent":
-            updates['Status'] = "bouncing"
-            print(f"Permanent bounce for {email_address} - disabling alias")
-        else:
-            print(f"Transient bounce for {email_address} - incrementing counter")
+            # Permanent bounces disable the alias immediately
+            if bounce_type == "Permanent":
+                updates['Status'] = "bouncing"
+                print(f"Permanent bounce for {email_address} - disabling alias")
+            else:
+                print(f"Transient bounce for {email_address} - incrementing counter")
 
-        # Update Airtable
-        update_airtable_record(record['id'], updates)
+            # Update Airtable
+            update_airtable_record(record['id'], updates)
 
 
 def handle_complaint(message):
@@ -243,28 +249,28 @@ def handle_complaint(message):
     for recipient in complaint['complainedRecipients']:
         email_address = recipient['emailAddress']
 
-        # Find Airtable record
-        record = find_airtable_record_by_email(email_address)
+        records = find_live_airtable_records_by_email(email_address)
 
-        if not record:
-            print(f"No Airtable record found for {email_address}")
+        if not records:
+            print(f"No live Airtable record found for {email_address}")
             continue
 
-        # Get current count
-        current_fields = record.get('fields', {})
-        current_count = current_fields.get('complaint_count', 0)
+        for record in records:
+            # Get current count
+            current_fields = record.get('fields', {})
+            current_count = current_fields.get('complaint_count', 0)
 
-        # Prepare updates - complaints disable immediately
-        updates = {
-            'complaint_count': current_count + 1,
-            'last_complaint_date': complaint_timestamp[:10],
-            'Status': "bouncing"  # Disable on first complaint (reputation!)
-        }
+            # Prepare updates - complaints disable immediately
+            updates = {
+                'complaint_count': current_count + 1,
+                'last_complaint_date': complaint_timestamp[:10],
+                'Status': "bouncing"  # Disable on first complaint (reputation!)
+            }
 
-        print(f"Complaint received for {email_address} - disabling alias")
+            print(f"Complaint received for {email_address} - disabling alias")
 
-        # Update Airtable
-        update_airtable_record(record['id'], updates)
+            # Update Airtable
+            update_airtable_record(record['id'], updates)
 
 
 def lambda_handler(event, context):

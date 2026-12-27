@@ -96,7 +96,7 @@ External Sender
 3. **SNS** invokes Lambda function for bounce/complaint handling
 4. **Lambda** processes notification:
    - Parses bounce/complaint data
-   - Updates Airtable record status if needed
+   - Updates every live row (`active`, `past_due`, `bouncing`) with that `Email`
    - Logs event details
 
 ## Key Components
@@ -128,7 +128,10 @@ Critical fields used by the system:
 **Status Values**:
 - `active`: Forwarding enabled
 - `past_due`: Payment issue, grace period (forwarding still enabled)
-- `cancelled`: Forwarding disabled
+- `bouncing`: Forwarding disabled by the bounce handler after a permanent bounce or a complaint
+- `canceled` (and other Stripe values): Forwarding disabled; history, never changed by the bounce handler
+
+There is one row per Stripe subscription, so a returning member has more than one row with the same `Email`.
 
 ### 3. Lambda Functions
 
@@ -281,7 +284,7 @@ When a payment fails:
 3. **Email forwarding continues** (Lambda's Airtable filter matches `active` or `past_due`)
 4. **Notification sent** to admin channel
 
-If the subscription is later cancelled, set `Status` to `cancelled` (or any value other than `active`/`past_due`) to stop forwarding.
+If the subscription is later canceled, set `Status` to `canceled` (or any value other than `active`/`past_due`) to stop forwarding.
 
 ## Security Considerations
 
