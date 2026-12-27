@@ -6,8 +6,8 @@ Lambda function that processes SES bounce and complaint notifications to maintai
 
 This Lambda function:
 - Receives bounce and complaint notifications from SES via SNS topics
-- Queries Airtable to find the affected email alias
-- Updates bounce/complaint counts and timestamps
+- Queries Airtable for all live rows with the affected email address (`Status` is `active`, `past_due` or `bouncing`)
+- Updates bounce/complaint counts and timestamps on each of those rows
 - Automatically disables aliases for permanent bounces and spam complaints
 
 ## Architecture
@@ -30,6 +30,10 @@ The function expects the following fields in the secret:
 - `airtable_base_id` - Airtable base ID (e.g., `appXXXXXXXXXXXXXX`)
 - `airtable_table_name` - Table name (e.g., `Email Aliases`)
 - `sentry_dsn` - Sentry DSN for error monitoring (optional)
+
+## Row Lookup
+
+A member has one row per Stripe subscription. A bounce or complaint is about the inbox, so it applies to every live row with that `Email`. `canceled` and other rows are history and are never changed.
 
 ## Bounce Handling Logic
 

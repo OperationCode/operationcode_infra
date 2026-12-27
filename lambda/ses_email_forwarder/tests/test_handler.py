@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.parse
 from unittest.mock import Mock, patch, MagicMock
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -102,6 +103,26 @@ class TestLambdaHandler(unittest.TestCase):
             self.assertIsNotNone(result)
             self.assertEqual(result['Email'], 'test@example.com')
             self.assertEqual(result['Name'], 'Test User')
+
+    @patch('handler.urllib.request.urlopen')
+    def test_lookup_alias_escapes_formula_value(self, mock_urlopen):
+        """Test that a quote or backslash in the alias stays inside the formula string."""
+        with patch.object(handler, 'get_airtable_credentials', return_value={
+            'airtable_api_key': 'test_key',
+            'airtable_base_id': 'test_base',
+            'airtable_table_name': 'Email Aliases'
+        }):
+            response = mock_urlopen.return_value.__enter__.return_value
+            response.read.return_value = b'{"records": []}'
+
+            handler.lookup_alias_in_airtable("o'brien\\x")
+
+        url = mock_urlopen.call_args[0][0].full_url
+        params = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        self.assertEqual(params['filterByFormula'][0],
+                         "AND({Alias} = 'o\\'brien\\\\x', "
+                         "OR({Status} = 'active', {Status} = 'past_due'))")
+        self.assertEqual(params['maxRecords'], ['1'])
 
     @patch('handler.urllib.request.urlopen')
     def test_lookup_alias_past_due(self, mock_urlopen):

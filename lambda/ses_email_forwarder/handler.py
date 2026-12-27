@@ -108,6 +108,12 @@ def init_sentry():
         print(f"Warning: Failed to initialize Sentry: {str(e)}")
 
 
+def escape_formula_value(value: str) -> str:
+    """Escape a value for a single-quoted string in an Airtable formula."""
+    # Order matters: backslashes first, or the quote escapes are doubled
+    return value.replace("\\", "\\\\").replace("'", "\\'")
+
+
 def lookup_alias_in_airtable(alias: str) -> dict | None:
     """
     Query Airtable to find the mapping for a given alias.
@@ -130,7 +136,7 @@ def lookup_alias_in_airtable(alias: str) -> dict | None:
     # Filter for exact alias match and status of active or past_due
     # Note: Airtable field names are case-sensitive
     params = urllib.parse.urlencode({
-        'filterByFormula': f"AND({{Alias}} = '{alias}', OR({{Status}} = 'active', {{Status}} = 'past_due'))",
+        'filterByFormula': f"AND({{Alias}} = '{escape_formula_value(alias)}', OR({{Status}} = 'active', {{Status}} = 'past_due'))",
         'maxRecords': 1
     })
 
