@@ -24,7 +24,7 @@ output "admin_ssh_cidr" {
 # https://registry.terraform.io/modules/terraform-aws-modules/autoscaling/aws/latest
 module "autoscaling" {
   source  = "terraform-aws-modules/autoscaling/aws"
-  version = "~> 8.0" # v9+ has breaking API changes in mixed_instances_policy
+  version = "9.3.2"
 
   name             = "${local.name}-spot"
   min_size         = 2
@@ -42,16 +42,18 @@ module "autoscaling" {
       spot_allocation_strategy                 = "capacity-optimized"
     }
 
-    override = [
-      {
-        instance_type     = "t4g.small"
-        weighted_capacity = "1"
-      },
-      {
-        instance_type     = "t4g.micro"
-        weighted_capacity = "1"
-      }
-    ]
+    launch_template = {
+      override = [
+        {
+          instance_type     = "t4g.small"
+          weighted_capacity = "1"
+        },
+        {
+          instance_type     = "t4g.micro"
+          weighted_capacity = "1"
+        }
+      ]
+    }
   }
 
   # A new AMI bumps the launch template version; roll instances onto it automatically
@@ -86,7 +88,7 @@ module "autoscaling" {
       device_index                = 0
       associate_public_ip_address = true # set to False to use IPv6 only - still doesn't fully work with SSM and ECS as of Oct 2025
       ipv6_address_count          = 1    # Assign one IPv6 address
-      security_groups             = [module.autoscaling_sg.security_group_id]
+      security_groups             = [module.autoscaling_sg.id]
     }
   ]
 
@@ -108,6 +110,9 @@ module "autoscaling" {
   autoscaling_group_tags = {
     AmazonECSManaged = true
   }
+
+  # null keeps the present launch template behavior; the module default would change the template
+  metadata_options = null
 
   # Required for  managed_termination_protection = "ENABLED"
   protect_from_scale_in = false
@@ -136,33 +141,50 @@ module "autoscaling" {
 # https://registry.terraform.io/modules/terraform-aws-modules/security-group/aws/latest
 module "autoscaling_sg" {
   source  = "terraform-aws-modules/security-group/aws"
-  version = "~> 5.3" # Latest version
+  version = "6.0.0"
 
   name        = local.name
   description = "Autoscaling group security group"
   vpc_id      = data.aws_vpc.use2.id
 
-  # Inbound admin ssh
-  ingress_with_cidr_blocks = [
-    {
-      rule        = "ssh-tcp"
-      cidr_blocks = var.admin_ssh_cidr
-    }
-  ]
+  # true deletes each rule that is not listed here, also rules made in the console
+  enable_exclusive_rules = false
 
-  # Inbound all high ports from the alb (IPv4 and IPv6)
-  ingress_with_source_security_group_id = [
-    {
-      source_security_group_id = aws_security_group.lb_security_group.id
-      from_port                = 1024
-      to_port                  = 65535
-      protocol                 = "tcp"
+  ingress_rules = {
+    admin-ssh = {
+      description = "Ingress Rule"
+      from_port   = 22
+      cidr_ipv4   = var.admin_ssh_cidr
     }
-  ]
 
-  egress_rules = ["all-all"] # Already includes IPv4 and IPv6 egress
+    # All high ports from the ALB
+    alb = {
+      description                  = "Ingress Rule"
+      from_port                    = 1024
+      to_port                      = 65535
+      referenced_security_group_id = aws_security_group.lb_security_group.id
+    }
+  }
+
+  egress_rules = {
+    all-ipv4 = {
+      description = "All protocols"
+      ip_protocol = "-1"
+      cidr_ipv4   = "0.0.0.0/0"
+    }
+    all-ipv6 = {
+      description = "All protocols"
+      ip_protocol = "-1"
+      cidr_ipv6   = "::/0"
+    }
+  }
 
   tags = local.tags
+}
+
+moved {
+  from = module.autoscaling_sg.aws_security_group.this_name_prefix[0]
+  to   = module.autoscaling_sg.aws_security_group.this[0]
 }
 
 data "aws_vpc" "use2" {

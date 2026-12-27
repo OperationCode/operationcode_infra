@@ -136,7 +136,7 @@ There is one row per Stripe subscription, so a returning member has more than on
 ### 3. Lambda Functions
 
 #### Email Forwarder Lambda
-- **Runtime**: Python 3.12 (arm64)
+- **Runtime**: Python 3.14 (arm64)
 - **Timeout**: 30 seconds
 - **Memory**: 256 MB
 - **Trigger**: SES receipt rule
@@ -156,7 +156,7 @@ There is one row per Stripe subscription, so a returning member has more than on
 - Write CloudWatch Logs
 
 #### Bounce Handler Lambda
-- **Runtime**: Python 3.12 (arm64)
+- **Runtime**: Python 3.14 (arm64)
 - **Timeout**: 30 seconds
 - **Memory**: 256 MB
 - **Trigger**: SNS topics (bounces and complaints)

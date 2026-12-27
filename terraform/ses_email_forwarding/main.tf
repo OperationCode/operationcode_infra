@@ -156,11 +156,11 @@ resource "aws_lambda_function" "ses_email_forwarder" {
   role             = aws_iam_role.lambda_execution.arn
   handler          = "handler.lambda_handler"
   source_code_hash = data.archive_file.lambda_zip.output_base64sha256
-  runtime          = "python3.12"
+  runtime          = "python3.14"
   timeout          = 30
   memory_size      = 256
   architectures    = ["arm64"]
-  layers           = ["arn:aws:lambda:us-east-1:943013980633:layer:SentryPythonServerlessSDK:188"]
+  layers           = ["arn:aws:lambda:us-east-1:943013980633:layer:SentryPythonServerlessSDK:224"]
 
   environment {
     variables = {

@@ -3,10 +3,6 @@ data "aws_secretsmanager_secret" "ecs" {
   name = "${var.env}/python_backend"
 }
 
-data "aws_secretsmanager_secret_version" "ecs-secrets" {
-  secret_id = data.aws_secretsmanager_secret.ecs.id
-}
-
 locals {
   long_env_name = var.env == "prod" ? "production" : var.env
 
@@ -16,10 +12,8 @@ locals {
   count  = var.env == "prod" ? 1 : 1
 
 
-  # Takes all of the keys from the secret manager k/v store and turns them into a map suitable for use in the container definition
   # manage at https://us-east-2.console.aws.amazon.com/secretsmanager/listsecrets?region=us-east-2
-  secrets     = jsondecode(data.aws_secretsmanager_secret_version.ecs-secrets.secret_string)
-  secrets_env = nonsensitive(toset([for i, v in local.secrets : tomap({ "name" = upper(i), "valueFrom" = "${data.aws_secretsmanager_secret.ecs.arn}:${i}::" })]))
+  secrets_env = toset([for k in var.secret_keys : { name = upper(k), valueFrom = "${data.aws_secretsmanager_secret.ecs.arn}:${k}::" }])
 }
 
 

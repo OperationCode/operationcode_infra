@@ -48,7 +48,7 @@ pytest tests/ -v
 ## Architecture
 
 - **Region**: us-east-1 (required for SES email receiving)
-- **Runtime**: Python 3.12
+- **Runtime**: Python 3.14
 - **Memory**: 256 MB
 - **Timeout**: 30 seconds
 - **Architecture**: ARM64 (Graviton)
