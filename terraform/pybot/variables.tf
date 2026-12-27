@@ -34,3 +34,8 @@ variable "logs_group_arn" {
   type        = string
   description = "The ARN of the log group (ECS Exec session logs)"
 }
+
+variable "secret_keys" {
+  type        = set(string)
+  description = "Key names in the app's Secrets Manager secret to pass to the container (case-sensitive)"
+}

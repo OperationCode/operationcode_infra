@@ -31,7 +31,7 @@ locals {
 # https://registry.terraform.io/modules/terraform-aws-modules/ecs/aws/latest
 module "ecs" {
   source  = "terraform-aws-modules/ecs/aws"
-  version = "~> 4.0"
+  version = "7.9.0"
 
   cluster_name = local.name
 
@@ -45,41 +45,58 @@ module "ecs" {
     }
   }
 
+  create_cloudwatch_log_group = false # the shared ECS log group is used
+
   # disable container insights to save a bit of money
-  cluster_settings = {
-    name  = "containerInsights"
-    value = "disabled"
-  }
+  cluster_setting = [
+    {
+      name  = "containerInsights"
+      value = "disabled"
+    }
+  ]
 
-  default_capacity_provider_use_fargate = false
+  cluster_capacity_providers = ["FARGATE", "FARGATE_SPOT"]
 
-  # Capacity provider - Fargate
-  fargate_capacity_providers = {
-    FARGATE      = {}
-    FARGATE_SPOT = {}
+  default_capacity_provider_strategy = {
+    spot_instances = {
+      weight = 60
+      base   = 20
+    }
   }
 
   # Capacity provider - autoscaling groups
-  autoscaling_capacity_providers = {
+  capacity_providers = {
     spot_instances = {
-      auto_scaling_group_arn         = module.autoscaling.autoscaling_group_arn
-      managed_termination_protection = "DISABLED"
+      auto_scaling_group_provider = {
+        auto_scaling_group_arn         = module.autoscaling.autoscaling_group_arn
+        managed_termination_protection = "DISABLED"
 
-      managed_scaling = {
-        maximum_scaling_step_size = 3
-        minimum_scaling_step_size = 1
-        status                    = "DISABLED"
-        target_capacity           = 80
-      }
-
-      default_capacity_provider_strategy = {
-        weight = 60
-        base   = 20
+        managed_scaling = {
+          maximum_scaling_step_size = 3
+          minimum_scaling_step_size = 1
+          status                    = "DISABLED"
+          target_capacity           = 80
+        }
       }
     }
   }
 
   tags = local.tags
+}
+
+moved {
+  from = module.ecs.aws_ecs_cluster.this[0]
+  to   = module.ecs.module.cluster.aws_ecs_cluster.this[0]
+}
+
+moved {
+  from = module.ecs.aws_ecs_cluster_capacity_providers.this[0]
+  to   = module.ecs.module.cluster.aws_ecs_cluster_capacity_providers.this[0]
+}
+
+moved {
+  from = module.ecs.aws_ecs_capacity_provider.this["spot_instances"]
+  to   = module.ecs.module.cluster.aws_ecs_capacity_provider.this["spot_instances"]
 }
 
 
