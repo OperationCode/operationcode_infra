@@ -16,11 +16,6 @@ output "ecs_ami_name" {
   value       = local.ecs_ami["image_name"]
 }
 
-output "admin_ssh_cidr" {
-  description = "CIDR allowed to SSH to the ECS instances"
-  value       = var.admin_ssh_cidr
-}
-
 # https://registry.terraform.io/modules/terraform-aws-modules/autoscaling/aws/latest
 module "autoscaling" {
   source  = "terraform-aws-modules/autoscaling/aws"
@@ -70,7 +65,6 @@ module "autoscaling" {
   image_id                        = local.ecs_ami_id
   user_data                       = base64encode(local.user_data)
   ignore_desired_capacity_changes = true
-  key_name                        = "oc-ops"
 
   create_iam_instance_profile = true
   iam_role_name               = local.name
@@ -151,12 +145,6 @@ module "autoscaling_sg" {
   enable_exclusive_rules = false
 
   ingress_rules = {
-    admin-ssh = {
-      description = "Ingress Rule"
-      from_port   = 22
-      cidr_ipv4   = var.admin_ssh_cidr
-    }
-
     # All high ports from the ALB
     alb = {
       description                  = "Ingress Rule"
